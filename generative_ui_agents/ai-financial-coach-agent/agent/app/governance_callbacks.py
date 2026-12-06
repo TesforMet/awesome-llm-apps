@@ -46,6 +46,8 @@ def governance_before_model(callback_context: CallbackContext, llm_request: LlmR
     agent = callback_context.agent_name
 
     # --- 1-2. Mask PII in every user text part (idempotent) -----------------
+    # The whole conversation history is re-sent on every turn, so every user
+    # part is masked, but PII statistics are reported for the newest one only.
     last_user_text = ""
     pii_counts: dict = {}
     for content in llm_request.contents or []:
@@ -57,8 +59,7 @@ def governance_before_model(callback_context: CallbackContext, llm_request: LlmR
             result = mask_pii(part.text)
             if result.pii_found:
                 part.text = result.masked_text
-                for k, v in result.counts.items():
-                    pii_counts[k] = pii_counts.get(k, 0) + v
+            pii_counts = dict(result.counts)
             last_user_text = part.text
 
     if not last_user_text:

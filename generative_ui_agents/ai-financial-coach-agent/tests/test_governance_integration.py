@@ -83,3 +83,19 @@ def test_agents_have_governance_callbacks():
     for agent in (main.budget_agent, main.savings_agent, main.debt_agent):
         assert agent.before_model_callback[0] is governance_before_model
         assert agent.after_model_callback is governance_after_model
+
+
+def test_pii_stats_reported_for_newest_message_only(tmp_audit_log):
+    ctx = _ctx()
+    governance_before_model(ctx, _request("my mail is john@example.com"))
+    history = LlmRequest(
+        contents=[
+            types.Content(role="user", parts=[types.Part(text="my mail is john@example.com")]),
+            types.Content(role="model", parts=[types.Part(text="Thanks!")]),
+            types.Content(role="user", parts=[types.Part(text="Analyze my budget")]),
+        ]
+    )
+    governance_before_model(ctx, history)
+    assert history.contents[0].parts[0].text == "my mail is [EMAIL]"  # history still masked
+    assert len(tmp_audit_log.read_events(EventType.REQUEST_RECEIVED)) == 2
+    assert len(tmp_audit_log.read_events(EventType.PII_MASKED)) == 1

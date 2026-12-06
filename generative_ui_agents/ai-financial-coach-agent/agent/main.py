@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Any, Dict, List, Optional
 
 from ag_ui_adk import ADKAgent, add_adk_fastapi_endpoint
@@ -18,6 +19,9 @@ from pydantic import BaseModel, Field
 from app.governance_callbacks import governance_after_model, governance_before_model
 
 load_dotenv()
+
+# Gemini model used by all agents (override with GEMINI_MODEL, e.g. when a model is overloaded).
+MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 
 
 # ---------- Output schemas (sub-agent results) ----------
@@ -169,7 +173,7 @@ def _make_state_injector(prior_keys: List[str]):
 
 budget_agent = LlmAgent(
     name="BudgetAnalysisAgent",
-    model="gemini-3.5-flash",
+    model=MODEL,
     description="Analyzes financial data to categorize spending patterns and recommend budget improvements.",
     instruction="""You are a Budget Analysis Agent. Read FINANCIAL DATA above.
 
@@ -193,7 +197,7 @@ Respond strictly using the BudgetAnalysis schema.""",
 
 savings_agent = LlmAgent(
     name="SavingsStrategyAgent",
-    model="gemini-3.5-flash",
+    model=MODEL,
     description="Recommends savings strategies based on income, expenses, and prior budget analysis.",
     instruction="""You are a Savings Strategy Agent. Read FINANCIAL DATA and BUDGET_ANALYSIS above when available.
 
@@ -217,7 +221,7 @@ Respond strictly using the SavingsStrategy schema.""",
 
 debt_agent = LlmAgent(
     name="DebtReductionAgent",
-    model="gemini-3.5-flash",
+    model=MODEL,
     description="Creates optimized debt payoff plans (avalanche & snowball).",
     instruction="""You are a Debt Reduction Agent. Read FINANCIAL DATA, BUDGET_ANALYSIS, and SAVINGS_STRATEGY above when available.
 
@@ -464,7 +468,7 @@ Style: warm, plain language, no jargon, no markdown headers in chat replies."""
 
 coach_agent = LlmAgent(
     name="FinanceCoachAgent",
-    model="gemini-3.5-flash",
+    model=MODEL,
     description="Routes user requests to profile updates or specialist analysis agents.",
     instruction=COACH_INSTRUCTION,
     tools=[
@@ -501,8 +505,6 @@ async def health():
 
 
 if __name__ == "__main__":
-    import os
-
     import uvicorn
 
     if not os.getenv("GOOGLE_API_KEY"):
