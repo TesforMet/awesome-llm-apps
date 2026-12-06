@@ -109,7 +109,8 @@ def mask_pii(text: str) -> MaskingResult:
     masked = _sub(CARD_RE, "CARD_NUMBER", masked, check=_luhn_ok)
     masked = _sub(IBAN_RE, "IBAN", masked)
     masked = _sub(SSN_RE, "SSN", masked)
-    masked = _sub(PHONE_RE, "PHONE", masked)
+    # DEMO: phone masking accidentally disabled -> CI must fail
+    # masked = _sub(PHONE_RE, "PHONE", masked)
 
     return MaskingResult(masked_text=masked, counts=counts)
 
