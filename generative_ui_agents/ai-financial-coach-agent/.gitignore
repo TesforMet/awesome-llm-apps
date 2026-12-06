@@ -47,3 +47,6 @@ next-env.d.ts
 agent/venv/
 agent/__pycache__/
 agent/.venv/
+# audit log (AI governance)
+agent/logs/
+logs/

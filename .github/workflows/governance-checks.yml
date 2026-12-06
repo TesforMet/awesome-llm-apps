@@ -1,0 +1,86 @@
+name: AI Governance Checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: generative_ui_agents/ai-financial-coach-agent
+
+jobs:
+  governance-checks:
+    name: governance checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test dependencies
+        run: pip install pytest
+
+      - name: "1. Check governance/risk-register.csv exists"
+        run: |
+          test -f governance/risk-register.csv || { echo "::error::governance/risk-register.csv is missing"; exit 1; }
+          python - <<'PY'
+          import csv, sys
+          required = ["Risk ID", "Risk Description", "Likelihood", "Impact",
+                      "Risk Level", "Mitigation Strategy", "Responsible Owner"]
+          rows = list(csv.DictReader(open("governance/risk-register.csv", encoding="utf-8")))
+          missing = [c for c in required if c not in (rows[0].keys() if rows else [])]
+          if missing:
+              sys.exit(f"::error::risk-register.csv is missing columns: {missing}")
+          if len(rows) < 5:
+              sys.exit(f"::error::risk-register.csv must contain at least 5 risks, found {len(rows)}")
+          bad = [r["Risk ID"] for r in rows if r["Risk Level"] not in ("Low", "Medium", "High")]
+          if bad:
+              sys.exit(f"::error::invalid Risk Level for {bad}")
+          print(f"risk-register.csv OK: {len(rows)} risks")
+          PY
+
+      - name: "2. Check governance/ai-governance-policy.md exists"
+        run: |
+          f=governance/ai-governance-policy.md
+          test -f "$f" || { echo "::error::$f is missing"; exit 1; }
+          for s in "Purpose and Scope" "Data Protection" "Human Oversight" "Transparency" "Audit Logging" "Incident Reporting"; do
+            grep -q "## .*$s" "$f" || { echo "::error::section '$s' is missing in $f"; exit 1; }
+          done
+          echo "ai-governance-policy.md OK"
+
+      - name: "3. Unit tests: PII protection"
+        run: python -m pytest tests/test_privacy.py -v
+
+      - name: "4. Unit tests: Human Oversight"
+        run: python -m pytest tests/test_human_review.py -v
+
+      - name: "5. Unit tests: Audit Logging"
+        run: python -m pytest tests/test_audit_logging.py -v
+
+  integration:
+    name: governance integration (ADK agent)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: governance-checks
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install agent dependencies
+        working-directory: generative_ui_agents/ai-financial-coach-agent/agent
+        run: uv sync && uv pip install pytest
+
+      - name: Integration tests (callbacks wired into the agent)
+        run: agent/.venv/bin/python -m pytest tests/test_governance_integration.py -v

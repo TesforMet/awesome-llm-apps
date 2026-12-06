@@ -53,6 +53,27 @@ npm run dev
 
 This will start both the UI and agent servers concurrently.
 
+## 🛡️ AI Governance (Laboratory Work 7)
+
+This fork adds AI governance controls to the coach. They run inside the agent as Google ADK model callbacks (`agent/app/governance_callbacks.py`), so every request to Gemini goes through them.
+
+| Control | File | What it does |
+|---|---|---|
+| PII protection | `agent/app/privacy.py` | Masks e-mails, phones, card numbers, IBAN and SSN (`[EMAIL]`, `[PHONE]`, ...) before the text reaches the model |
+| Human oversight | `agent/app/human_review.py` | Loan, bankruptcy, "invest all savings", legal/tax requests get `PENDING_REVIEW` and the reply "This request requires human review." |
+| Audit logging | `agent/app/audit_logger.py` | JSON Lines log (`AUDIT_LOG_PATH`, default `logs/audit.log`) with timestamps and event types; no secrets or raw PII |
+| Prompt-injection guardrail | `agent/app/guardrails.py` | Blocks "ignore previous instructions"-style requests |
+
+Documents: [`governance/risk-register.csv`](governance/risk-register.csv), [`governance/ai-governance-policy.md`](governance/ai-governance-policy.md).
+CI: [`.github/workflows/governance-checks.yml`](../../.github/workflows/governance-checks.yml).
+
+Run the tests:
+
+```bash
+pip install pytest
+python -m pytest tests -v
+```
+
 ## Available Scripts
 
 The following scripts can also be run using your preferred package manager:

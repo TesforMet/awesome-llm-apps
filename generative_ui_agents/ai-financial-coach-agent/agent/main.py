@@ -15,6 +15,8 @@ from google.adk.tools import AgentTool, ToolContext
 from google.genai import types
 from pydantic import BaseModel, Field
 
+from app.governance_callbacks import governance_after_model, governance_before_model
+
 load_dotenv()
 
 
@@ -184,7 +186,8 @@ Consider:
 Respond strictly using the BudgetAnalysis schema.""",
     output_schema=BudgetAnalysis,
     output_key="budget_analysis",
-    before_model_callback=_make_state_injector([]),
+    before_model_callback=[governance_before_model, _make_state_injector([])],
+    after_model_callback=governance_after_model,
 )
 
 
@@ -207,7 +210,8 @@ Consider:
 Respond strictly using the SavingsStrategy schema.""",
     output_schema=SavingsStrategy,
     output_key="savings_strategy",
-    before_model_callback=_make_state_injector(["budget_analysis"]),
+    before_model_callback=[governance_before_model, _make_state_injector(["budget_analysis"])],
+    after_model_callback=governance_after_model,
 )
 
 
@@ -235,7 +239,8 @@ If the user has no debts, return total_debt=0, empty debts list, and zeroed payo
 Respond strictly using the DebtReduction schema.""",
     output_schema=DebtReduction,
     output_key="debt_reduction",
-    before_model_callback=_make_state_injector(["budget_analysis", "savings_strategy"]),
+    before_model_callback=[governance_before_model, _make_state_injector(["budget_analysis", "savings_strategy"])],
+    after_model_callback=governance_after_model,
 )
 
 
@@ -470,6 +475,9 @@ coach_agent = LlmAgent(
         run_full_analysis,
     ],
     before_agent_callback=on_before_agent,
+    # AI governance controls: PII masking, guardrails, human review, audit log.
+    before_model_callback=governance_before_model,
+    after_model_callback=governance_after_model,
 )
 
 
